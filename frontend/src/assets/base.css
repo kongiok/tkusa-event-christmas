@@ -1,0 +1,125 @@
+/* ==========================================================================
+   base.css — Tailwind CSS v4 + daisyUI 5 入口 ＋ 聖誕主題
+   色票移植自 standalone index.html（复古纸张 × 圣诞红绿）
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@400;700;900&display=swap');
+@import 'tailwindcss';
+@plugin 'daisyui' {
+  themes: christmas --default;
+}
+
+/* --------------------------------------------------------------------------
+   自訂 daisyUI 主題：christmas
+   语意色对应原设计：
+   - primary   #9b2226 圣诞红 → 标题、主 CTA（ACCESS SYSTEM）、未领取状态
+   - secondary #1b4332 圣诞绿 → 表头、绿色按钮（SEARCH / EXPORT / 核對並領票）
+   - accent    #d97706 琥珀   → 未领取统计
+   - base-100  #fffdf9 卡片纸白
+   - base-200  #f7f4ed 奶油白页面底色
+   -------------------------------------------------------------------------- */
+@plugin 'daisyui/theme' {
+  name: christmas;
+  default: true;
+  color-scheme: light;
+
+  --color-base-100: #fffdf9; /* 卡片 / 表格纸白 */
+  --color-base-200: #f7f4ed; /* 奶油白复古纸张底色 */
+  --color-base-300: #ebe5d6; /* 深一档的纸张色（hover / 压边） */
+  --color-base-content: #2b2b2b; /* 正文墨色 */
+
+  --color-primary: #9b2226; /* 圣诞红 */
+  --color-primary-content: #fdf6f6;
+
+  --color-secondary: #1b4332; /* 圣诞绿 */
+  --color-secondary-content: #f2f7f4;
+
+  --color-accent: #d97706; /* 琥珀 amber-600 */
+  --color-accent-content: #fffbeb;
+
+  --color-neutral: #1b4332; /* 深绿作为中性主色（表头 / 深色块） */
+  --color-neutral-content: #fffdf9;
+
+  --color-info: #475569; /* slate-600 */
+  --color-info-content: #f1f5f9;
+
+  --color-success: #2d6a4f; /* 已领取徽章绿 */
+  --color-success-content: #f2f7f4;
+
+  --color-warning: #d97706; /* 未领取统计琥珀 */
+  --color-warning-content: #fffbeb;
+
+  --color-error: #9b2226; /* 错误 / 危险操作红 */
+  --color-error-content: #fdf6f6;
+
+  /* Swiss Design：全站默认无衬线 grotesque */
+  --font-sans:
+    'Helvetica Neue', Helvetica, Arial, 'Noto Sans TC', -apple-system, sans-serif;
+
+  /* 圆角：对应原设计 rounded-lg / xl / 2xl + 胶囊徽章 */
+  --radius-selector: 9999px;
+  --radius-field: 0.75rem;
+  --radius-box: 1rem;
+
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+
+  --border: 2px; /* 原设计大量使用 border-2 粗边框 */
+
+  --depth: 1; /* 保留立体感（阴影/渐变） */
+  --noise: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Tailwind theme 扩展：原始色票 + 字体
+   可直接使用 bg-cream / text-tku-red / font-serif 等 utility
+   -------------------------------------------------------------------------- */
+@theme {
+  /* 圣诞红绿原始色票 */
+  --color-cream: #f7f4ed;
+  --color-paper: #fffdf9;
+  --color-tku-red: #9b2226;
+  --color-tku-red-dark: #7b1b1e;
+  --color-tku-red-soft: #fdecec;
+  --color-tku-green: #1b4332;
+  --color-tku-green-dark: #122e22;
+  --color-tku-green-soft: #e7f0eb;
+  --color-amber-strong: #b45309;
+
+  /* 字体：Swiss Design 以無襯線 grotesque 為主，襯線僅用於標誌性點綴 */
+  --font-sans:
+    'Helvetica Neue', Helvetica, Arial, 'Noto Sans TC', -apple-system, sans-serif;
+  --font-serif: 'Noto Serif TC', serif, -apple-system, sans-serif;
+  --font-mono:
+    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
+    monospace;
+
+  /* 标志性硬红影（neo-brutalism） */
+  --shadow-retro: 6px 6px 0 rgba(155, 34, 38, 0.8);
+}
+
+/* --------------------------------------------------------------------------
+   页面基底：复古纸张 + 红绿光晕 + 20px 方格纸纹理
+   （与 index.html body 的 4 层背景完全一致）
+   -------------------------------------------------------------------------- */
+@layer base {
+  body {
+    min-height: 100vh;
+    font-family: var(--font-sans);
+    line-height: 1.6;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background-color: var(--color-base-200, #f7f4ed);
+    background-image:
+      radial-gradient(circle at 80% 20%, rgba(27, 67, 50, 0.05) 0%, transparent 40%),
+      radial-gradient(circle at 20% 80%, rgba(155, 34, 38, 0.05) 0%, transparent 40%),
+      linear-gradient(to right, rgba(0, 0, 0, 0.03) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(0, 0, 0, 0.03) 1px, transparent 1px);
+    background-size:
+      100% 100%,
+      100% 100%,
+      20px 20px,
+      20px 20px;
+  }
+}

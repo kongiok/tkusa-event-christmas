@@ -1,0 +1,82 @@
+/* ==========================================================================
+   main.css — 应用入口样式
+   元件外观全部交给 daisyUI（card / btn / badge / table / stat / modal…），
+   这里只保留 daisyUI 无法覆盖的部分：
+   1. 复古硬阴影等自定义 utility
+   2. 列印 / 匯出 PDF 专用样式（与 index.html @media print 一致）
+   ========================================================================== */
+
+@import './base.css';
+
+/* --------------------------------------------------------------------------
+   自定义 utility
+   -------------------------------------------------------------------------- */
+
+/* 复古硬红影：neo-brutalism，用于登入卡片等重点区块 */
+@utility shadow-retro-hard {
+  box-shadow: 6px 6px 0 rgba(155, 34, 38, 0.8);
+}
+
+/* 复古卡片：3px 深绿粗边框 + 硬红影（对应原 .retro-card） */
+@utility retro-card {
+  background: var(--color-base-100, #fffdf9);
+  border: 3px solid var(--color-secondary, #1b4332);
+  box-shadow: 6px 6px 0 rgba(155, 34, 38, 0.8);
+}
+
+/* 列印时隐藏（工具栏、ACTION 栏等互动元素） */
+@utility no-print {
+  @media print {
+    display: none !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   列印 / 匯出 PDF 专用样式
+   -------------------------------------------------------------------------- */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 12mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #000000 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  /* 列印时强制显示后台内容与报表抬头（兼容原 ID 写法） */
+  #admin-content {
+    display: block !important;
+    max-width: 100% !important;
+  }
+
+  #print-header,
+  .print-header {
+    display: block !important;
+  }
+
+  table {
+    font-size: 10.5px !important;
+    border-collapse: collapse !important;
+  }
+
+  th,
+  td {
+    border: 1px solid #cbd5e1 !important;
+    padding: 5px 6px !important;
+  }
+
+  thead {
+    background-color: #1b4332 !important;
+    color: #ffffff !important;
+  }
+}

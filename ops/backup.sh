@@ -7,8 +7,10 @@
 #   0 * * * * cd /path/to/tkusa-event-christmas && ops/backup.sh >> backups/backup.log 2>&1
 #
 # 還原：
-#   docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < backups/xxx.dump
-#   docker compose exec backend bun run preload     # 依 Postgres 重建 Redis（須在停售狀態）
+#   podman exec -i <postgres 容器> sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' < backups/xxx.dump
+#   podman exec <backend 容器> bun run preload     # 依 Postgres 重建 Redis（須在停售狀態）
+#
+# 支援 Docker 與 Podman：預設有 docker 就用 docker，否則用 podman；可用 ENGINE=podman 指定。
 #
 # 備份檔含個資，./backups 已被 .gitignore 排除；請另外複製一份到主機以外的地方。
 # secrets/ 內的兩把金鑰也必須另外備份，否則還原後所有後台密碼與訂單查詢都會失效。
@@ -19,12 +21,20 @@ KEEP_DAYS="${KEEP_DAYS:-14}"
 mkdir -p backups
 chmod 700 backups
 
+ENGINE="${ENGINE:-$(command -v docker >/dev/null 2>&1 && echo docker || echo podman)}"
+# 容器名稱：docker compose 為 tkusa-xmas-postgres-1，podman-compose 為 tkusa-xmas_postgres_1
+PG="$($ENGINE ps --format '{{.Names}}' | grep -E "^${PROJECT:-tkusa-xmas}[-_]postgres[-_]" | head -1 || true)"
+if [ -z "$PG" ]; then
+  echo "$(date '+%F %T') backup FAILED: 找不到執行中的 postgres 容器（$ENGINE ps）" >&2
+  exit 1
+fi
+
 file="backups/tkusa-$(date +%Y%m%d-%H%M%S).dump"
 tmp="$file.partial"
 
-docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$tmp"
+$ENGINE exec "$PG" sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$tmp"
 # 確認備份檔可以被讀取，避免留下壞掉的備份
-docker compose exec -T postgres pg_restore --list < "$tmp" > /dev/null
+$ENGINE exec -i "$PG" pg_restore --list < "$tmp" > /dev/null
 mv "$tmp" "$file"
 chmod 600 "$file"
 

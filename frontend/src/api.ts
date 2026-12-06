@@ -31,6 +31,8 @@ export interface AdminOrder extends Order {
   id: number
   createdAt: string
   updatedAt: string
+  /** 從舊系統匯入時的原票號 */
+  legacyPassId: string | null
 }
 
 /** 後台操作紀錄 */

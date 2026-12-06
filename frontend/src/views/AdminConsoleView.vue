@@ -8,7 +8,6 @@ import { useAdminStore } from '@/stores/admin'
 
 /**
  * ③ Admin 後台主儀表板（独立 layout，含列印样式支持）
- * TODO: clearAllData() → 後端尚無重置 API
  */
 const router = useRouter()
 const admin = useAdminStore()
@@ -262,12 +261,6 @@ onMounted(refresh)
           </button>
           <button
             type="button"
-            class="border-2 border-error bg-error/10 px-4 py-2 text-error hover:bg-error hover:text-error-content"
-          >
-            ✕ Reset System
-          </button>
-          <button
-            type="button"
             class="border-2 border-base-content bg-base-content px-4 py-2 text-base-100 hover:bg-primary"
             @click="logout"
           >
@@ -399,7 +392,7 @@ onMounted(refresh)
         <input
           v-model="keyword"
           type="text"
-          placeholder="搜尋學號、姓名或序號（例如：411650123 或 ABCD-EFGH-JKLM）"
+          placeholder="搜尋學號、姓名或序號（例如：412345678 或 ABCD-EFGH-JKLM）"
           class="input flex-1 rounded-none border-2 border-base-content bg-base-200 font-mono text-sm focus:border-primary focus:outline-none"
           @keyup.enter="search"
         />

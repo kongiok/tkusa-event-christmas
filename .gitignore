@@ -1,6 +1,8 @@
 *.local
 .env
 secrets/
+certs/
+backups/
 
 # macOS
 .DS_Store

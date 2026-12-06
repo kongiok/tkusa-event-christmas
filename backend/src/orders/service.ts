@@ -39,6 +39,7 @@ interface OrderRow {
   updated_at: Date
   claimed_at: Date | null
   checked_in_at: Date | null
+  legacy_pass_id: string | null
 }
 
 /** 使用者看得到的訂單資料 */
@@ -58,6 +59,8 @@ export interface OrderDto extends PublicOrderDto {
   id: number
   createdAt: Date
   updatedAt: Date
+  /** 從舊系統匯入時的原票號 */
+  legacyPassId: string | null
 }
 
 class PendingLost extends Error {}
@@ -92,10 +95,11 @@ function toDto(row: OrderRow, seats: string[]): OrderDto {
     updatedAt: row.updated_at,
     claimedAt: row.claimed_at,
     checkedInAt: row.checked_in_at,
+    legacyPassId: row.legacy_pass_id,
   }
 }
 
-function toPublic({ id: _id, createdAt: _c, updatedAt: _u, ...rest }: OrderDto): PublicOrderDto {
+function toPublic({ id: _id, createdAt: _c, updatedAt: _u, legacyPassId: _l, ...rest }: OrderDto): PublicOrderDto {
   return rest
 }
 
@@ -261,7 +265,8 @@ export async function listOrders(params: {
   const qSerial = q ? normalizeSerial(q) : ''
   const conditions = [
     q
-      ? sql`and (student_id like ${q + '%'} or serial_no like ${qSerial + '%'} or name ilike ${'%' + q + '%'})`
+      ? sql`and (student_id like ${q + '%'} or serial_no like ${qSerial + '%'} or name ilike ${'%' + q + '%'}
+                 or legacy_pass_id = ${q.toUpperCase()})`
       : sql``,
     stateCondition(params.state),
     params.floor ? sql`and floor = ${params.floor}` : sql``,

@@ -98,6 +98,53 @@ bun run admin:create 412345678   # 以學號建立後台帳號（會提示輸入
 
 錯誤回應格式：`{ error: 'SOLD_OUT', message: '1F 已額滿', ... }`
 
+## 正式部署（Vultr + Cloudflare）
+
+架構：使用者 ⇄ Cloudflare（HTTPS）⇄ Vultr 上的 nginx（HTTPS）⇄ backend。nginx 只信任 Cloudflare 送來的 `CF-Connecting-IP`，限流才會以使用者的真實 IP 計算（`frontend/nginx/cloudflare-realip.conf`）。
+
+**Cloudflare**
+
+1. DNS 的 A 記錄指向 Vultr 主機，並開啟 Proxy（橘色雲朵）。
+2. SSL/TLS 模式設為 **Full (strict)**，並開啟 Always Use HTTPS。
+3. 在 SSL/TLS → Origin Server 建立 Origin Certificate，存成主機上的 `certs/origin.pem`、`certs/origin.key`（不進 git）。
+4. 壓力測試時 Cloudflare 可能把流量當成攻擊擋掉：請直接對主機測，或暫時把壓測機的 IP 加入白名單。
+
+**Vultr 防火牆**：80、443 只允許 [Cloudflare 的 IP](https://www.cloudflare.com/ips/)，SSH 只允許自己的 IP。否則別人可以繞過 Cloudflare 直接連到主機。
+
+**主機上**
+
+```sh
+cp .env.example .env              # 修改 POSTGRES_PASSWORD
+mkdir -p secrets certs            # 產生 secrets 的方式見 .env.example；放入 Origin Certificate
+docker compose up -d --build
+docker compose exec backend bun run seed:seats        # 座位表確定後才執行，有票券後無法重建
+docker compose exec backend bun run preload
+docker compose exec -it backend bun run admin:create <學號>
+```
+
+**備份**：`ops/backup.sh` 以 `pg_dump` 備份到 `./backups`（保留 14 天），並確認備份檔可讀取。建議用 cron 每小時執行一次，並定期複製到主機以外的地方；還原方式見腳本開頭的說明。`secrets/` 的兩把金鑰也要另外備份。
+
+**上線順序**：設定 Cloudflare、防火牆 → `docker compose up -d --build` → `seed:seats`（座位表確定後）→ 匯入舊訂單 → `preload` → `admin:create` → `ops/backup.sh` → 預約開賣（`bun run sale open --at …`）。
+
+Cloudflare 的 IP 範圍若有更新，重新產生 `frontend/nginx/cloudflare-realip.conf` 後重新 build frontend。
+
+## 匯入舊系統訂單
+
+`scripts/import-legacy.ts` 匯入舊 Firebase 系統的匯出檔：依下單時間配位（越早越前排、同一筆訂單盡量相鄰）、每筆產生新序號、每個學號只保留最早的 4 張，測試訂單與學號格式錯誤的訂單不匯入。
+
+**必須在正式環境執行**（查詢雜湊使用正式環境的金鑰），且須在座位表確定、停售、還沒有任何訂單時執行。
+
+```sh
+docker compose cp tku-12a7b-default-rtdb-export.bak.json backend:/tmp/legacy.json
+docker compose exec backend bun run import:legacy /tmp/legacy.json            # 預覽，不寫入
+docker compose exec backend bun run import:legacy /tmp/legacy.json --apply --out /tmp/result.bak.csv
+docker compose exec backend bun run preload
+docker compose cp backend:/tmp/result.bak.csv ./legacy-import-result.bak.csv   # 新舊序號對照表，用來通知持票人
+docker compose exec backend rm /tmp/legacy.json /tmp/result.bak.csv
+```
+
+對照表含姓名與學號，通知完畢請刪除。後台可用舊票號（例如 `TKU2026-000000`）搜尋訂單。
+
 ## 測試
 
 ```sh
@@ -105,3 +152,46 @@ bun test                                  # Lua 腳本、同時下單（使用 R
 RATE_LIMIT_IP=10000000 RATE_LIMIT_STUDENT=1000 bun run dev
 bun run scripts/loadtest.ts 5000 2F 3000  # HTTP 壓力測試
 ```
+
+## 壓力測試（k6）
+
+`loadtest/spike.k6.js` 模擬開賣瞬間：一群人持續刷剩餘票數，同時每秒湧入大量使用者「看票數 → 下單」。
+**只能對開發或測試環境執行**，壓測訂單會真的寫進資料庫。
+
+```sh
+brew install k6
+
+# 1. 乾淨的環境
+docker compose -f ../docker-compose.dev.yml up -d postgres valkey
+bun run migrate && bun run seed:seats && bun run preload
+
+# 2. 放寬限流啟動後端（壓測請求都來自同一個 IP）
+RATE_LIMIT_IP=10000000 RATE_LIMIT_STUDENT=1000 bun run dev
+
+# 3. 另開終端機：開賣並壓測
+bun run sale open
+k6 run loadtest/spike.k6.js                                # 預設：2F、5 秒爬升到每秒 1000 人、維持 20 秒
+k6 run -e PEAK=3000 -e FLOOR=1F loadtest/spike.k6.js        # 加大流量、搶 1F
+k6 run -e STUDENTS=50 -e FLOOR=1F loadtest/spike.k6.js      # 少量學號重複下單，測每人 4 張上限
+k6 run -e API_URL=http://localhost:8080 loadtest/spike.k6.js  # 經過 nginx（docker-compose.yml）
+
+# 4. 核對資料並清除
+bun run sale close && bun run reconcile
+docker compose -f ../docker-compose.dev.yml down -v
+```
+
+| 參數 | 預設 | 說明 |
+|---|---|---|
+| `API_URL` | `http://localhost:3000` | 後端或 nginx 位址 |
+| `FLOOR` | `2F` | 搶哪一層 |
+| `PEAK` | `1000` | 尖峰每秒下單人數 |
+| `RAMP` / `HOLD` | `5` / `20` | 爬升秒數 / 尖峰維持秒數 |
+| `STUDENTS` | 不重複 | 學號數量；設小可測限購 |
+| `POLLERS` | `500` | 同時刷剩餘票數的人數 |
+
+看結果：
+
+- **沒有超賣**：結束時印出的「庫存減少 N 張」必須等於總結裡的 `tickets_sold`，且 `reconcile` 沒有回報不一致。
+- **門檻**：`order_latency` p95 < 1 秒、p99 < 2 秒，`stock_latency` p95 < 300 ms，非預期錯誤 < 1%。未通過時 k6 以非 0 結束並標示 ✗。
+- **`order_results`**：會分別列出 `OK`、`SOLD_OUT`、`LIMIT_EXCEEDED` 等次數。`RETRY`、`NETWORK` 偏多表示 Postgres 或連線撐不住；出現 `RATE_LIMITED` 表示限流沒放寬。
+- 壓測工具和伺服器跑在同一台時會互搶 CPU，正式數字請從另一台機器、對正式規格的環境測。

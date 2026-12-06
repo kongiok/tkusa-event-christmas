@@ -1,5 +1,12 @@
 name: tkusa-xmas
 
+# 限制每個容器的 log 大小，避免開賣時 log 寫滿硬碟
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
 x-backend-env: &backend-env
   NODE_ENV: production
   PORT: "3000"
@@ -7,7 +14,7 @@ x-backend-env: &backend-env
   REDIS_URL: redis://valkey:6379
   # 由 frontend 的 Nginx 轉發，採用其設定的 X-Forwarded-For
   TRUST_PROXY: "1"
-  RATE_LIMIT_IP: ${RATE_LIMIT_IP:-60}
+  RATE_LIMIT_IP: ${RATE_LIMIT_IP:-300}
   RATE_LIMIT_STUDENT: ${RATE_LIMIT_STUDENT:-5}
   RATE_LIMIT_WINDOW_SEC: ${RATE_LIMIT_WINDOW_SEC:-10}
 
@@ -30,6 +37,7 @@ services:
       timeout: 3s
       retries: 10
     restart: unless-stopped
+    logging: *logging
 
   postgres:
     image: postgres:17
@@ -45,6 +53,7 @@ services:
       timeout: 3s
       retries: 10
     restart: unless-stopped
+    logging: *logging
 
   # 每次啟動先套用資料庫 migration，完成後才啟動 backend
   migrate:
@@ -56,6 +65,7 @@ services:
       postgres:
         condition: service_healthy
     restart: "no"
+    logging: *logging
 
   backend:
     build: ./backend
@@ -75,15 +85,21 @@ services:
       migrate:
         condition: service_completed_successfully
     restart: unless-stopped
+    logging: *logging
 
   frontend:
     build: ./frontend
     ports:
-      - "${HTTP_PORT:-8080}:80"
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      # Cloudflare Origin Certificate（origin.pem、origin.key），不進 git
+      - ./certs:/etc/nginx/certs:ro
     depends_on:
       backend:
         condition: service_healthy
     restart: unless-stopped
+    logging: *logging
 
 # 密鑰檔不進 git，也不會打包進映像檔；遺失後所有後台密碼與訂單驗證碼都會失效，請另外備份
 # 產生方式見 .env.example

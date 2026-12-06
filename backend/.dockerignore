@@ -5,3 +5,4 @@ test
 docker-compose.yml
 Dockerfile
 .dockerignore
+loadtest

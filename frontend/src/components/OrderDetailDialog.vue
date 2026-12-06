@@ -28,6 +28,7 @@ const ACTION_LABELS: Record<string, string> = {
   revoke_claim: '撤銷領票',
   check_in: '確認入場',
   revoke_check_in: '撤銷入場',
+  import: '從舊系統匯入',
 }
 
 const dialog = useTemplateRef<HTMLDialogElement>('dialog')
@@ -206,6 +207,10 @@ onMounted(() => {
         <div>
           <dt class="text-[10px] font-bold uppercase tracking-widest text-base-content/60">Created</dt>
           <dd class="text-xs">{{ formatTime(order.createdAt) }}</dd>
+        </div>
+        <div v-if="order.legacyPassId">
+          <dt class="text-[10px] font-bold uppercase tracking-widest text-base-content/60">Legacy / 舊票號</dt>
+          <dd>{{ order.legacyPassId }}</dd>
         </div>
       </dl>
 

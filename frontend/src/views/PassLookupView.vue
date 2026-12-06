@@ -89,7 +89,7 @@ async function lookup() {
           type="text"
           inputmode="numeric"
           maxlength="9"
-          placeholder="例如：411650123"
+          placeholder="例如：412345678"
           class="input w-full border-2 border-base-content bg-base-100 font-mono focus:border-primary focus:outline-none"
         />
       </label>

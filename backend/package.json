@@ -10,6 +10,7 @@
     "admin:create": "bun run scripts/create-admin.ts",
     "reconcile": "bun run scripts/reconcile.ts",
     "rehash": "bun run scripts/rehash-orders.ts",
+    "import:legacy": "bun run scripts/import-legacy.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test"
   },

@@ -1,32 +1,47 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
-
-const SESSION_KEY = 'tkusa.admin.session'
+import { api, type AdminSession } from '@/api'
 
 /**
- * Admin 登录状态（session 级：换班 / 重新整理浏览器 tab 不失效，关闭 tab 即登出）。
- *
- * TODO: 目前为前端占位验证，密码明文不可用于生产。
- *       backend (Hono) 就绪后改为：POST /api/admin/login → 签发 token → 存此处。
+ * Admin 登录状态。登入憑證是後端發的 HttpOnly cookie，前端只記錄目前登入的帳號；
+ * 重新整理頁面時以 GET /api/admin/me 向後端確認。
  */
 export const useAdminStore = defineStore('admin', () => {
-  const isAuthenticated = ref(sessionStorage.getItem(SESSION_KEY) === '1')
+  const session = ref<AdminSession | null>(null)
+  const isAuthenticated = ref(false)
+  let checked = false
 
-  /** 占位密码，backend 上线后移除 */
-  const PLACEHOLDER_PASSWORD = 'tku2026'
+  async function ensureSession() {
+    if (checked) return isAuthenticated.value
+    try {
+      session.value = await api.admin.me()
+      isAuthenticated.value = true
+    } catch {
+      session.value = null
+      isAuthenticated.value = false
+    }
+    checked = true
+    return isAuthenticated.value
+  }
 
-  function login(password: string): boolean {
-    // TODO: 换成后端 API 验证
-    if (password.trim() !== PLACEHOLDER_PASSWORD) return false
+  /** 失敗時拋出 ApiError（帳密錯誤、登入次數過多等） */
+  async function login(studentId: string, password: string) {
+    session.value = await api.admin.login(studentId, password)
     isAuthenticated.value = true
-    sessionStorage.setItem(SESSION_KEY, '1')
-    return true
+    checked = true
   }
 
-  function logout() {
+  async function logout() {
+    await api.admin.logout().catch(() => {})
+    markLoggedOut()
+  }
+
+  /** 後端回 401（登入逾時）時呼叫 */
+  function markLoggedOut() {
+    session.value = null
     isAuthenticated.value = false
-    sessionStorage.removeItem(SESSION_KEY)
+    checked = true
   }
 
-  return { isAuthenticated, login, logout }
+  return { session, isAuthenticated, ensureSession, login, logout, markLoggedOut }
 })

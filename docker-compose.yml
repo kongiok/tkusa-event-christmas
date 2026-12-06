@@ -1,0 +1,98 @@
+name: tkusa-xmas
+
+x-backend-env: &backend-env
+  NODE_ENV: production
+  PORT: "3000"
+  DATABASE_URL: postgres://${POSTGRES_USER:-tkusa}:${POSTGRES_PASSWORD:-tkusa}@postgres:5432/${POSTGRES_DB:-tkusa}
+  REDIS_URL: redis://valkey:6379
+  # 由 frontend 的 Nginx 轉發，採用其設定的 X-Forwarded-For
+  TRUST_PROXY: "1"
+  RATE_LIMIT_IP: ${RATE_LIMIT_IP:-60}
+  RATE_LIMIT_STUDENT: ${RATE_LIMIT_STUDENT:-5}
+  RATE_LIMIT_WINDOW_SEC: ${RATE_LIMIT_WINDOW_SEC:-10}
+
+services:
+  valkey:
+    image: valkey/valkey:8
+    command:
+      - valkey-server
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - valkey-data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tkusa}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tkusa}
+      POSTGRES_DB: ${POSTGRES_DB:-tkusa}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # 每次啟動先套用資料庫 migration，完成後才啟動 backend
+  migrate:
+    build: ./backend
+    image: tkusa-xmas-backend
+    command: ["bun", "run", "migrate"]
+    environment: *backend-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  backend:
+    build: ./backend
+    image: tkusa-xmas-backend
+    environment:
+      <<: *backend-env
+      PASSWORD_PEPPER_FILE: /run/secrets/password_pepper
+      LOOKUP_HASH_KEY_FILE: /run/secrets/lookup_hash_key
+    secrets:
+      - password_pepper
+      - lookup_hash_key
+    depends_on:
+      valkey:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+# 密鑰檔不進 git，也不會打包進映像檔；遺失後所有後台密碼與訂單驗證碼都會失效，請另外備份
+# 產生方式見 .env.example
+secrets:
+  password_pepper:
+    file: ./secrets/password_pepper
+  lookup_hash_key:
+    file: ./secrets/lookup_hash_key
+
+volumes:
+  valkey-data:
+  pg-data:

@@ -1,14 +1,16 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import SectionLabel from '@/components/SectionLabel.vue'
 import TicketPass from '@/components/TicketPass.vue'
+import { formatSerial } from '@/api'
+import { usePassVerificationStore } from '@/stores/passVerification'
 
 /**
- * 索票成功页：/ticket/:passId
- * TODO: 从后端 GET /api/orders/:passId 拉取真实订单（姓名、流水号、张数），
- *       目前先以路由参数展示 mock 数据。
+ * 索票成功页：/ticket/:passId（訂單資料來自索票時存下的紀錄）
  */
-const props = defineProps<{ passId: string }>()
+const { passId } = defineProps<{ passId: string }>()
+const order = computed(() => usePassVerificationStore().get(passId))
 </script>
 
 <template>
@@ -17,14 +19,19 @@ const props = defineProps<{ passId: string }>()
       <SectionLabel tone="success">✓ Order Confirmed</SectionLabel>
       <h1 class="mt-2 font-serif text-4xl font-black tracking-wide md:text-5xl">索票成功</h1>
       <p class="mt-2 font-mono text-xs text-base-content/65">
-        請截圖或記住你的 PASS ID，領票時出示 QRCode 並核對學生證正本
+        請記下<strong>序號</strong>，之後以「序號＋學號＋姓名」即可查詢；領票時出示 QRCode 並核對學生證正本
       </p>
     </header>
 
-    <div class="mt-8">
-      <!-- TODO: 接入后端数据后传入真实 serials / name / studentId / seat / qty -->
-      <TicketPass :pass-id="props.passId" />
+    <div v-if="order" class="mt-8">
+      <TicketPass :order="order" />
     </div>
+    <p
+      v-else
+      class="mt-8 border-2 border-warning bg-warning/10 px-4 py-3 font-mono text-xs font-bold text-warning"
+    >
+      找不到 {{ formatSerial(passId) }} 的資料，請至「查詢我的票」以序號＋學號＋姓名查詢
+    </p>
 
     <nav class="mt-8 flex flex-wrap gap-4 font-mono text-xs font-bold uppercase tracking-widest">
       <RouterLink to="/pass" class="border-2 border-base-content bg-base-100 px-5 py-2.5 hover:bg-base-300">

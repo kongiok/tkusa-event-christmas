@@ -1,0 +1,9 @@
+*.local
+.env
+secrets/
+
+# macOS
+.DS_Store
+
+# 資料庫匯出、備份（含個資）
+*.bak.*

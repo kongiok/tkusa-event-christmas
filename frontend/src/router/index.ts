@@ -67,6 +67,12 @@ const router = createRouter({
       meta: { title: '領票管理後台', chrome: false, requiresAuth: true },
     },
     {
+      path: '/admin/scan',
+      name: 'admin-scan',
+      component: () => import('@/views/AdminScanView.vue'),
+      meta: { title: '掃描核對', chrome: false, requiresAuth: true },
+    },
+    {
       path: '/:pathMatch(.*)*',
       name: 'not-found',
       component: () => import('@/views/NotFoundView.vue'),
@@ -75,11 +81,11 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   // Admin 守卫：未登入一律回登入页
   if (to.meta.requiresAuth) {
     const admin = useAdminStore()
-    if (!admin.isAuthenticated) {
+    if (!(await admin.ensureSession())) {
       return { name: 'admin-login', query: { redirect: to.fullPath } }
     }
   }

@@ -7,7 +7,7 @@ import { NAV_ITEMS } from '@/navigation'
  * - variant="header"：桌面横排，等宽小字 + 编号，红线标示当前页
  * - variant="sidebar"：手机整页侧栏，Swiss 海报式巨型排字（编号 + 大字中文 + 等宽英文）
  */
-withDefaults(defineProps<{ variant?: 'header' | 'sidebar' }>(), { variant: 'header' })
+const { variant = 'header' } = defineProps<{ variant?: 'header' | 'sidebar' }>()
 </script>
 
 <template>

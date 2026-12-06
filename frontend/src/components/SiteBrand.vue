@@ -5,7 +5,7 @@ import { RouterLink } from 'vue-router'
  * SiteBrand — 「聖淡江至演唱會」标志（红方块 + 字标 + 等宽副标）
  * header 与 sidebar 顶部共用；compact 用于 sidebar 等空间受限处
  */
-withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
+const { compact = false } = defineProps<{ compact?: boolean }>()
 </script>
 
 <template>

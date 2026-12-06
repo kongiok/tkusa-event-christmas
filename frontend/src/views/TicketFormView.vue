@@ -1,16 +1,24 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import SectionLabel from '@/components/SectionLabel.vue'
+import { api, ApiError, newRequestId, type Floor, type Stock } from '@/api'
+import { usePassVerificationStore } from '@/stores/passVerification'
 
 /**
- * ① 索票页：填写資訊並搶票
- * TODO: backend (Hono) 就绪后，submit 改为 POST /api/orders，
- *       由后端扣库存、发流水号并返回 passId；目前为占位 mock。
+ * ① 索票页：填写資訊並搶票（POST /api/orders）
  */
 const router = useRouter()
+const passStore = usePassVerificationStore()
 
-const form = reactive({
+interface TicketForm {
+  studentId: string
+  name: string
+  seat: Floor
+  qty: number
+}
+
+const form = reactive<TicketForm>({
   studentId: '',
   name: '',
   seat: '1F',
@@ -18,6 +26,32 @@ const form = reactive({
 })
 const submitting = ref(false)
 const errorMsg = ref('')
+const stock = ref<Stock | null>(null)
+
+const saleNotice = computed(() => {
+  if (!stock.value) return ''
+  if (stock.value.status === 'closed') return '索票已截止'
+  if (stock.value.status === 'pending') return '尚未開放索票'
+  if (stock.value.openAt && stock.value.openAt > Date.now()) {
+    return `將於 ${new Date(stock.value.openAt).toLocaleString('zh-TW')} 開放索票`
+  }
+  return ''
+})
+
+function leftOf(floor: Floor) {
+  const f = stock.value?.floors[floor]
+  return f ? `剩 ${f.left}` : ''
+}
+
+onMounted(async () => {
+  stock.value = await api.stock().catch(() => null)
+})
+
+// 同一次送出重試時沿用 requestId，後端會回傳同一筆訂單而不會重複下單；表單內容改變就換新的
+let requestId: string | null = null
+watch(form, () => {
+  requestId = null
+})
 
 async function submit() {
   errorMsg.value = ''
@@ -31,11 +65,25 @@ async function submit() {
   }
 
   submitting.value = true
+  requestId ??= newRequestId()
   try {
-    // --- mock：模拟后端返回 passId ---
-    await new Promise((r) => setTimeout(r, 400))
-    const passId = `${form.seat}-${String(Date.now()).slice(-4)}`
-    router.push({ name: 'ticket-result', params: { passId } })
+    const order = await api.placeOrder({
+      studentId: form.studentId.trim(),
+      name: form.name.trim(),
+      floor: form.seat,
+      qty: form.qty,
+      requestId,
+    })
+    requestId = null
+    passStore.remember(order)
+    router.push({ name: 'ticket-result', params: { passId: order.serial } })
+  } catch (err) {
+    errorMsg.value = err instanceof ApiError ? err.message : '系統錯誤，請稍後再試'
+    // 連線中斷或系統忙碌時保留 requestId，重新送出不會重複下單
+    if (!(err instanceof ApiError) || !['NETWORK', 'RETRY', 'PROCESSING'].includes(err.code)) requestId = null
+    if (err instanceof ApiError && err.code === 'SOLD_OUT') {
+      stock.value = await api.stock().catch(() => stock.value)
+    }
   } finally {
     submitting.value = false
   }
@@ -49,7 +97,7 @@ async function submit() {
       <SectionLabel>01 — Get Ticket / 線上索票</SectionLabel>
       <h1 class="mt-2 font-serif text-4xl font-black tracking-wide md:text-5xl">索票表單</h1>
       <p class="mt-2 font-mono text-xs text-base-content/65">
-        限本學期初已繳納學生會費之會員 · 每組學號限索一次 · 核對學生證正本後發票
+        限本學期初已繳納學生會費之會員 · 每組學號累計最多 4 張 · 核對學生證正本後發票
       </p>
     </header>
 
@@ -87,13 +135,17 @@ async function submit() {
           <label
             class="flex cursor-pointer items-center justify-between border-2 border-base-content bg-base-100 px-5 py-4 transition-colors has-checked:bg-secondary has-checked:text-secondary-content"
           >
-            <span class="font-mono text-sm font-black uppercase">1F 一樓</span>
+            <span class="font-mono text-sm font-black uppercase">
+              1F 一樓 <span class="text-xs font-bold opacity-70">{{ leftOf('1F') }}</span>
+            </span>
             <input v-model="form.seat" type="radio" name="seat" value="1F" class="radio radio-sm radio-error" />
           </label>
           <label
             class="flex cursor-pointer items-center justify-between border-2 border-base-content bg-base-100 px-5 py-4 transition-colors has-checked:bg-secondary has-checked:text-secondary-content"
           >
-            <span class="font-mono text-sm font-black uppercase">2F 二樓</span>
+            <span class="font-mono text-sm font-black uppercase">
+              2F 二樓 <span class="text-xs font-bold opacity-70">{{ leftOf('2F') }}</span>
+            </span>
             <input v-model="form.seat" type="radio" name="seat" value="2F" class="radio radio-sm radio-error" />
           </label>
         </div>
@@ -106,10 +158,16 @@ async function submit() {
           v-model.number="form.qty"
           class="select w-full border-2 border-base-content bg-base-100 font-mono focus:border-primary focus:outline-none"
         >
-          <option :value="1">1 張</option>
-          <option :value="2">2 張</option>
+          <option v-for="n in 4" :key="n" :value="n">{{ n }} 張</option>
         </select>
       </label>
+
+      <p
+        v-if="saleNotice"
+        class="border-2 border-warning bg-warning/10 px-4 py-3 font-mono text-xs font-bold text-warning"
+      >
+        {{ saleNotice }}
+      </p>
 
       <!-- 错误提示 -->
       <p

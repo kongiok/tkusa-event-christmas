@@ -1,41 +1,36 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
+import type { Order } from '@/api'
 
-const SESSION_KEY = 'tkusa.pass.verified'
+const SESSION_KEY = 'tkusa.pass.tickets'
 
 /**
- * QRCode 授权码的访问核对状态（简单版防伪）。
- * 用户在 /pass 查询页核对通过后，passId 被标记为 verified，
- * 路由守卫才放行 /pass/:passId。
- *
- * TODO: 正式版改为后端签发的一次性 token（/pass/:passId?t=xxx），
- *       避免仅靠前端 sessionStorage 判断。
+ * 本次瀏覽階段取得的票券（索票成功，或在 /pass 以序號＋學號＋姓名查詢通過）。
+ * /ticket/:passId 與 /pass/:passId 都從這裡取資料；路由守衛也依此判斷是否放行 /pass/:passId。
  */
 export const usePassVerificationStore = defineStore('passVerification', () => {
-  const verifiedIds = ref<string[]>(load())
+  const tickets = ref<Record<string, Order>>(load())
 
-  function load(): string[] {
+  function load(): Record<string, Order> {
     try {
-      return JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? '[]')
+      return JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? '{}')
     } catch {
-      return []
+      return {}
     }
   }
 
-  function persist() {
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(verifiedIds.value))
+  function remember(order: Order) {
+    tickets.value[order.serial] = order
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(tickets.value))
   }
 
-  function markVerified(passId: string) {
-    if (!verifiedIds.value.includes(passId)) {
-      verifiedIds.value.push(passId)
-      persist()
-    }
+  function get(passId: string): Order | undefined {
+    return tickets.value[passId]
   }
 
   function isVerified(passId: string): boolean {
-    return verifiedIds.value.includes(passId)
+    return passId in tickets.value
   }
 
-  return { markVerified, isVerified }
+  return { remember, get, isVerified }
 })

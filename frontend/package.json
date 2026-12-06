@@ -15,7 +15,9 @@
     "format": "oxfmt src/"
   },
   "dependencies": {
+    "jsqr": "^1.4.0",
     "pinia": "^4.0.3",
+    "uqr": "^0.1.3",
     "vue": "rc",
     "vue-router": "^5.3.1"
   },

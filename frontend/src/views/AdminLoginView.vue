@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import SectionLabel from '@/components/SectionLabel.vue'
+import { ApiError } from '@/api'
 import { useAdminStore } from '@/stores/admin'
 
 /**
@@ -11,15 +12,35 @@ const router = useRouter()
 const route = useRoute()
 const admin = useAdminStore()
 
+const studentId = ref('')
 const password = ref('')
 const errorMsg = ref('')
+const loggingIn = ref(false)
 
-function login() {
-  if (admin.login(password.value)) {
+async function login() {
+  errorMsg.value = ''
+  if (!/^\d{9}$/.test(studentId.value.trim())) {
+    errorMsg.value = '請輸入 9 位數學號'
+    return
+  }
+  if (!password.value) {
+    errorMsg.value = '請輸入密碼'
+    return
+  }
+  loggingIn.value = true
+  try {
+    await admin.login(studentId.value.trim(), password.value)
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/admin/console'
     router.push(redirect)
-  } else {
-    errorMsg.value = 'ACCESS DENIED — 密碼錯誤'
+  } catch (err) {
+    errorMsg.value =
+      err instanceof ApiError && err.code === 'INVALID_CREDENTIALS'
+        ? 'ACCESS DENIED — 學號或密碼錯誤'
+        : err instanceof ApiError
+          ? err.message
+          : '系統錯誤，請稍後再試'
+  } finally {
+    loggingIn.value = false
   }
 }
 </script>
@@ -37,12 +58,25 @@ function login() {
 
       <form class="retro-card mt-6 flex flex-col gap-5 p-8" @submit.prevent="login">
         <label class="flex flex-col gap-2">
+          <SectionLabel>Student ID / 學號</SectionLabel>
+          <input
+            v-model="studentId"
+            type="text"
+            inputmode="numeric"
+            maxlength="9"
+            autocomplete="username"
+            autofocus
+            class="input w-full rounded-none border-2 border-base-content bg-base-200 text-center font-mono focus:border-primary focus:outline-none"
+          />
+        </label>
+
+        <label class="flex flex-col gap-2">
           <SectionLabel>Password / 密碼</SectionLabel>
           <input
             v-model="password"
             type="password"
+            autocomplete="current-password"
             placeholder="••••••••"
-            autofocus
             class="input w-full rounded-none border-2 border-base-content bg-base-200 text-center font-mono focus:border-primary focus:outline-none"
           />
         </label>
@@ -58,8 +92,9 @@ function login() {
         <button
           type="submit"
           class="btn h-auto rounded-none border-2 border-base-content bg-primary px-6 py-3.5 font-mono text-sm font-black uppercase tracking-[0.2em] text-primary-content hover:bg-tku-red-dark"
+          :disabled="loggingIn"
         >
-          Access System →
+          {{ loggingIn ? 'Checking…' : 'Access System →' }}
         </button>
       </form>
 

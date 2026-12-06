@@ -1,0 +1,67 @@
+# 開發模式：原始碼掛載進容器，前後端修改後自動重新載入
+# 用法：docker compose -f docker-compose.dev.yml up
+name: tkusa-xmas-dev
+
+services:
+  valkey:
+    extends:
+      file: docker-compose.yml
+      service: valkey
+    ports:
+      - "127.0.0.1:6379:6379"
+
+  postgres:
+    extends:
+      file: docker-compose.yml
+      service: postgres
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  backend:
+    image: oven/bun:1
+    working_dir: /app
+    command: sh -c "bun install && bun run migrate && bun run dev"
+    environment:
+      NODE_ENV: development
+      PORT: "3000"
+      DATABASE_URL: postgres://${POSTGRES_USER:-tkusa}:${POSTGRES_PASSWORD:-tkusa}@postgres:5432/${POSTGRES_DB:-tkusa}
+      REDIS_URL: redis://valkey:6379
+      TRUST_PROXY: "0"
+      # 開發時所有請求都經過 Vite 轉發、來源 IP 相同，放寬 IP 限流
+      RATE_LIMIT_IP: ${RATE_LIMIT_IP:-10000}
+      RATE_LIMIT_STUDENT: ${RATE_LIMIT_STUDENT:-5}
+      RATE_LIMIT_WINDOW_SEC: ${RATE_LIMIT_WINDOW_SEC:-10}
+      # 僅供開發使用的固定密鑰；正式環境使用 docker-compose.yml 的 Docker secret
+      PASSWORD_PEPPER: ${PASSWORD_PEPPER:-dev-only-password-pepper-do-not-use-in-prod}
+      LOOKUP_HASH_KEY: ${LOOKUP_HASH_KEY:-dev-only-lookup-hash-key-do-not-use-in-prod}
+    volumes:
+      - ./backend:/app
+      # 不使用本機的 node_modules（macOS 與 Linux 的原生套件不相容）
+      - backend-node-modules:/app/node_modules
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      valkey:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    image: oven/bun:1
+    working_dir: /app
+    command: sh -c "bun install && bun run dev --host 0.0.0.0"
+    environment:
+      API_PROXY_TARGET: http://backend:3000
+    volumes:
+      - ./frontend:/app
+      - frontend-node-modules:/app/node_modules
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      - backend
+
+volumes:
+  valkey-data:
+  pg-data:
+  backend-node-modules:
+  frontend-node-modules:

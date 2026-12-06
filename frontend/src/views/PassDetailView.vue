@@ -1,13 +1,15 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import SectionLabel from '@/components/SectionLabel.vue'
 import TicketPass from '@/components/TicketPass.vue'
+import { usePassVerificationStore } from '@/stores/passVerification'
 
 /**
- * QRCode 授权码页：/pass/:passId（受 verifiedOnly 守卫保护）
- * TODO: 从后端 GET /api/orders/:passId 拉取真实订单数据。
+ * QRCode 授权码页：/pass/:passId（受 verifiedOnly 守卫保护，資料來自 /pass 查詢結果）
  */
-const props = defineProps<{ passId: string }>()
+const { passId } = defineProps<{ passId: string }>()
+const order = computed(() => usePassVerificationStore().get(passId))
 </script>
 
 <template>
@@ -20,9 +22,8 @@ const props = defineProps<{ passId: string }>()
       </p>
     </header>
 
-    <div class="mt-8">
-      <!-- TODO: 接入后端数据后传入真实订单字段 -->
-      <TicketPass :pass-id="props.passId" />
+    <div v-if="order" class="mt-8">
+      <TicketPass :order="order" />
     </div>
 
     <nav class="mt-8 flex flex-wrap gap-4 font-mono text-xs font-bold uppercase tracking-widest">

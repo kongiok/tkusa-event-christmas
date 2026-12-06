@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "Preserve",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": ["bun"],
+
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+
+    // 只允許可直接去除型別的語法（不用 enum、namespace、建構子參數屬性），與 Bun / Node 的型別去除相容
+    "erasableSyntaxOnly": true,
+    // 只用於型別的 import 必須寫成 import type
+    "verbatimModuleSyntax": true
+  }
+}

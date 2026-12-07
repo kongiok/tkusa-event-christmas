@@ -111,20 +111,34 @@ bun run admin:create 412345678   # 以學號建立後台帳號（會提示輸入
 
 **Vultr 防火牆**：80、443 只允許 [Cloudflare 的 IP](https://www.cloudflare.com/ips/)，SSH 只允許自己的 IP。否則別人可以繞過 Cloudflare 直接連到主機。
 
-**主機上**
+**主機上（Podman）**
+
+請以 **root（rootful）** 執行 Podman，並以 docker-compose 作為 `podman compose` 的實作：
+
+- rootless 的 bridge 網路預設用 rootlessport 轉發 port，**會遺失使用者的來源 IP**，nginx 就看不到 Cloudflare 的 IP，所有人會共用同一個限流額度。rootless 也不能直接使用 80、443。
+- `podman compose` 只是外殼，實際交給 docker-compose 或 podman-compose 執行；兩者都有安裝時優先用 docker-compose。podman-compose 對 `depends_on` 的 `service_healthy`、`service_completed_successfully` 支援不完整，可能在 migration 完成前就啟動 backend。
 
 ```sh
+# 一次性設定
+sudo systemctl enable --now podman.socket            # 讓 docker-compose 透過 Podman 的 API 操作
+sudo systemctl enable --now podman-restart.service   # 重開機後啟動 restart: always 的容器
+# 另外安裝 docker-compose（v2）；用 sudo podman compose version 確認使用的是 docker-compose
+
 cp .env.example .env              # 修改 POSTGRES_PASSWORD
 mkdir -p secrets certs            # 產生 secrets 的方式見 .env.example；放入 Origin Certificate
-docker compose up -d --build
-docker compose exec backend bun run seed:seats        # 座位表確定後才執行，有票券後無法重建
-docker compose exec backend bun run preload
-docker compose exec -it backend bun run admin:create <學號>
+sudo podman compose up -d --build
+sudo podman compose exec backend bun run seed:seats        # 座位表確定後才執行，有票券後無法重建
+sudo podman compose exec backend bun run preload
+sudo podman compose exec backend bun run admin:create <學號>
 ```
 
-**備份**：`ops/backup.sh` 以 `pg_dump` 備份到 `./backups`（保留 14 天），並確認備份檔可讀取。建議用 cron 每小時執行一次，並定期複製到主機以外的地方；還原方式見腳本開頭的說明。`secrets/` 的兩把金鑰也要另外備份。
+**上線後確認來源 IP**：`sudo podman compose logs --tail 5 frontend`，每行開頭應該是使用者的真實 IP；若都是 `10.x`、`127.0.0.1` 之類的內部 IP，限流會失效，必須先處理。
 
-**上線順序**：設定 Cloudflare、防火牆 → `docker compose up -d --build` → `seed:seats`（座位表確定後）→ 匯入舊訂單 → `preload` → `admin:create` → `ops/backup.sh` → 預約開賣（`bun run sale open --at …`）。
+使用 Docker 時把上面的 `sudo podman compose` 換成 `docker compose` 即可。
+
+**備份**：`sudo ops/backup.sh` 以 `pg_dump` 備份到 `./backups`（保留 14 天），並確認備份檔可讀取。建議用 root 的 cron 每小時執行一次，並定期複製到主機以外的地方；還原方式見腳本開頭的說明。`secrets/` 的兩把金鑰也要另外備份。
+
+**上線順序**：設定 Cloudflare、防火牆 → `podman compose up -d --build` → 確認來源 IP → `seed:seats`（座位表確定後）→ 匯入舊訂單 → `preload` → `admin:create` → 備份 → 預約開賣（`bun run sale open --at …`）。
 
 Cloudflare 的 IP 範圍若有更新，重新產生 `frontend/nginx/cloudflare-realip.conf` 後重新 build frontend。
 
@@ -132,15 +146,16 @@ Cloudflare 的 IP 範圍若有更新，重新產生 `frontend/nginx/cloudflare-r
 
 `scripts/import-legacy.ts` 匯入舊 Firebase 系統的匯出檔：依下單時間配位（越早越前排、同一筆訂單盡量相鄰）、每筆產生新序號、每個學號只保留最早的 4 張，測試訂單與學號格式錯誤的訂單不匯入。
 
-**必須在正式環境執行**（查詢雜湊使用正式環境的金鑰），且須在座位表確定、停售、還沒有任何訂單時執行。
+**必須在正式環境執行**（查詢雜湊使用正式環境的金鑰），且須在座位表確定、停售、還沒有任何訂單時執行。匯出檔不在 git 裡，請用 `scp` 從自己的電腦傳到主機。
 
 ```sh
-docker compose cp tku-12a7b-default-rtdb-export.bak.json backend:/tmp/legacy.json
-docker compose exec backend bun run import:legacy /tmp/legacy.json            # 預覽，不寫入
-docker compose exec backend bun run import:legacy /tmp/legacy.json --apply --out /tmp/result.bak.csv
-docker compose exec backend bun run preload
-docker compose cp backend:/tmp/result.bak.csv ./legacy-import-result.bak.csv   # 新舊序號對照表，用來通知持票人
-docker compose exec backend rm /tmp/legacy.json /tmp/result.bak.csv
+sudo podman compose cp legacy.bak.json backend:/tmp/legacy.json
+sudo podman compose exec backend bun run import:legacy /tmp/legacy.json            # 預覽，不寫入
+sudo podman compose exec backend bun run import:legacy /tmp/legacy.json --apply --out /tmp/result.bak.csv
+sudo podman compose exec backend bun run preload
+sudo podman compose cp backend:/tmp/result.bak.csv ./legacy-import-result.bak.csv   # 新舊序號對照表，用來通知持票人
+sudo podman compose exec -u root backend rm -f /tmp/legacy.json /tmp/result.bak.csv
+rm -f legacy.bak.json                                                               # 對照表下載回自己電腦後也要刪除
 ```
 
 對照表含姓名與學號，通知完畢請刪除。後台可用舊票號（例如 `TKU2026-000000`）搜尋訂單。

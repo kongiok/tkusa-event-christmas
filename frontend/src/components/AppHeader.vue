@@ -40,25 +40,30 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <header class="sticky top-0 z-40 border-b-2 border-base-content bg-base-100">
-    <div class="mx-auto grid max-w-7xl grid-cols-[auto_1fr] items-center gap-6 px-4 py-4 md:px-8">
-      <!-- Logo -->
-      <SiteBrand class="col-start-1" />
+  <!-- 实心底色、不用白色；底线收进内容区，与页面分隔线同宽 -->
+  <header class="sticky top-0 z-40 bg-base-200">
+    <div class="mx-auto max-w-7xl px-4 md:px-8">
+      <!-- 12 栏：Logo 8 栏 ／ 导览 4 栏，导览文字与首页 Hero 右栏文字同一条左缘 -->
+      <div class="grid grid-cols-[1fr_auto] border-b-2 border-base-content md:grid-cols-12">
+        <div class="self-center py-4 md:col-span-8">
+          <SiteBrand />
+        </div>
 
-      <!-- 桌面：横排导航 / 手机：汉堡按钮 -->
-      <div class="col-start-2 flex items-center justify-end gap-4">
-        <MainNav variant="header" class="hidden md:block" />
+        <div class="hidden md:col-span-4 md:block md:pl-6.5">
+          <MainNav variant="header" />
+        </div>
+
         <button
           type="button"
-          class="flex flex-col items-end gap-[5px] border-2 border-base-content bg-base-100 px-3 py-2.5 transition-colors hover:bg-base-content md:hidden"
+          class="group flex flex-col items-end gap-1.25 self-center border-2 border-base-content px-3 py-2.5 transition-colors hover:bg-base-content md:hidden"
           :aria-expanded="sidebarOpen"
           aria-controls="mobile-sidebar"
           aria-label="開啟選單"
           @click="sidebarOpen = true"
         >
-          <span class="block h-[3px] w-6 bg-base-content transition-colors group-hover:bg-base-100"></span>
-          <span class="block h-[3px] w-6 bg-base-content"></span>
-          <span class="block h-[3px] w-4 bg-primary"></span>
+          <span class="block h-0.75 w-6 bg-base-content transition-colors group-hover:bg-base-200"></span>
+          <span class="block h-0.75 w-6 bg-base-content transition-colors group-hover:bg-base-200"></span>
+          <span class="block h-0.75 w-4 bg-primary"></span>
         </button>
       </div>
     </div>
@@ -77,12 +82,14 @@ onUnmounted(() => {
         aria-modal="true"
         aria-label="導覽選單"
       >
-        <!-- Sidebar 顶栏：品牌 + 关闭 -->
-        <div class="flex items-center justify-between border-b-2 border-base-content bg-base-100 px-4 py-4">
-          <SiteBrand compact />
+        <!-- Sidebar 顶栏：不放 Logo，关闭钮留在汉堡钮原本的位置 -->
+        <div class="flex items-center justify-between px-4 py-4">
+          <span class="font-mono text-xs font-bold tracking-[0.3em] text-base-content/60 uppercase">
+            Menu
+          </span>
           <button
             type="button"
-            class="flex items-center gap-2 border-2 border-base-content bg-base-100 px-4 py-2.5 font-mono text-xs font-black uppercase tracking-widest transition-colors hover:bg-primary hover:text-primary-content"
+            class="flex h-11 items-center gap-2 border-2 border-base-content px-4 font-mono text-xs font-black tracking-widest uppercase transition-colors hover:bg-base-content hover:text-base-200"
             aria-label="關閉選單"
             @click="sidebarOpen = false"
           >
@@ -91,13 +98,13 @@ onUnmounted(() => {
         </div>
 
         <!-- 巨型导航 -->
-        <div class="flex-1 overflow-y-auto px-4 py-10 md:px-8">
+        <div class="flex-1 overflow-y-auto px-4 py-6">
           <MainNav variant="sidebar" />
         </div>
 
         <!-- Sidebar 底栏：Admin 入口 + 版权 -->
         <div
-          class="flex items-center justify-between border-t-2 border-base-content bg-base-100 px-4 py-4 font-mono text-[10px] font-bold uppercase tracking-[0.2em]"
+          class="mx-4 flex items-center justify-between border-t-2 border-base-content py-4 font-mono text-[11px] font-bold tracking-[0.2em] uppercase"
         >
           <RouterLink to="/admin" class="underline-offset-4 hover:text-primary hover:underline">
             Admin

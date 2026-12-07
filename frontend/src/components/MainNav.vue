@@ -1,114 +1,151 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
 import { NAV_ITEMS } from '@/navigation'
 
 /**
  * MainNav — 主导航，两种形态共用同一份 NAV_ITEMS：
- * - variant="header"：桌面横排，等宽小字 + 编号，红线标示当前页
- * - variant="sidebar"：手机整页侧栏，Swiss 海报式巨型排字（编号 + 大字中文 + 等宽英文）
+ * - variant="header"：桌面横排，红线在选项文字下方
+ * - variant="sidebar"：手机整页侧栏，巨型排字，红条在左侧
+ *
+ * 选取线只有一条：滑鼠移到哪个选项就滑过去，离开后滑回当前页；
+ * 换页时也是从旧位置滑到新位置。
  */
 const { variant = 'header' } = defineProps<{ variant?: 'header' | 'sidebar' }>()
+const route = useRoute()
+
+const navEl = ref<HTMLElement | null>(null)
+
+function isActive(to: string) {
+  if (to === '/') return route.path === '/'
+  return route.path === to || route.path.startsWith(`${to}/`)
+}
+
+const activeIndex = computed(() => NAV_ITEMS.findIndex((item) => isActive(item.to)))
+const hoverIndex = ref<number | null>(null)
+const targetIndex = computed(() => hoverIndex.value ?? activeIndex.value)
+
+/** 选取线位置：header 用 x / 宽度（y 固定在文字下方），sidebar 用 y / 高度 */
+const bar = ref({ pos: 0, size: 0, cross: 0, visible: false })
+/** 首次定位不做动画，避免载入时从 0 滑进来 */
+const animate = ref(false)
+
+function measure() {
+  const links = navEl.value?.querySelectorAll<HTMLElement>('[data-nav-link]')
+  const el = links?.[targetIndex.value]
+  if (!el) {
+    bar.value = { ...bar.value, visible: false }
+    return
+  }
+  bar.value =
+    variant === 'header'
+      ? { pos: el.offsetLeft, size: el.offsetWidth, cross: el.offsetTop + el.offsetHeight, visible: true }
+      : { pos: el.offsetTop, size: el.offsetHeight, cross: 0, visible: true }
+}
+
+const barStyle = computed(() =>
+  variant === 'header'
+    ? {
+        width: `${bar.value.size}px`,
+        transform: `translate(${bar.value.pos}px, ${bar.value.cross}px)`,
+      }
+    : { height: `${bar.value.size}px`, transform: `translateY(${bar.value.pos}px)` },
+)
+
+watch(targetIndex, () => nextTick(measure))
+
+function onFocusOut(e: FocusEvent) {
+  if (!navEl.value?.contains(e.relatedTarget as Node | null)) hoverIndex.value = null
+}
+
+let observer: ResizeObserver | undefined
+onMounted(async () => {
+  measure()
+  observer = new ResizeObserver(measure)
+  if (navEl.value) observer.observe(navEl.value)
+  await document.fonts?.ready
+  measure()
+  requestAnimationFrame(() => {
+    animate.value = true
+  })
+})
+onUnmounted(() => observer?.disconnect())
 </script>
 
 <template>
   <!-- ===== Header 横排 ===== -->
   <nav
     v-if="variant === 'header'"
-    class="font-mono text-xs font-bold uppercase tracking-[0.2em]"
-    aria-label="主要导航"
+    ref="navEl"
+    class="relative h-full"
+    aria-label="主要導覽"
+    @mouseleave="hoverIndex = null"
+    @focusout="onFocusOut"
   >
-    <ul class="flex items-center gap-4 md:gap-8">
-      <li v-for="item in NAV_ITEMS" :key="item.to">
-        <RouterLink :to="item.to" class="nav-link" active-class="nav-link--active">
-          <span class="nav-index">{{ item.index }}</span>
-          {{ item.zh }}<span class="hidden md:inline">&nbsp;{{ item.en }}</span>
+    <ul class="flex h-full items-center gap-8">
+      <li v-for="(item, i) in NAV_ITEMS" :key="item.to">
+        <RouterLink
+          :to="item.to"
+          data-nav-link
+          class="flex items-baseline gap-2 pt-1 pb-1.5 text-base-content"
+          :aria-current="i === activeIndex ? 'page' : undefined"
+          @mouseenter="hoverIndex = i"
+          @focus="hoverIndex = i"
+        >
+          <span class="text-sm font-black">{{ item.zh }}</span>
+          <span class="font-mono text-[11px] font-bold tracking-widest text-base-content/50 uppercase">
+            {{ item.en }}
+          </span>
         </RouterLink>
       </li>
     </ul>
+    <!-- 选取线：贴在选项文字下方 -->
+    <span
+      aria-hidden="true"
+      class="pointer-events-none absolute top-0 left-0 h-0.75 bg-primary"
+      :class="[
+        animate ? 'transition-[transform,width,opacity] duration-300 ease-out' : '',
+        bar.visible ? 'opacity-100' : 'opacity-0',
+      ]"
+      :style="barStyle"
+    />
   </nav>
 
   <!-- ===== Sidebar 整页巨型排字 ===== -->
-  <nav v-else class="flex flex-col" aria-label="主要导航">
+  <nav
+    v-else
+    ref="navEl"
+    class="relative flex flex-col border-t-2 border-base-content"
+    aria-label="主要導覽"
+    @mouseleave="hoverIndex = null"
+    @focusout="onFocusOut"
+  >
     <RouterLink
-      v-for="item in NAV_ITEMS"
+      v-for="(item, i) in NAV_ITEMS"
       :key="item.to"
       :to="item.to"
-      class="sidebar-link border-b-2 border-base-content py-7 first:border-t-2"
-      active-class="sidebar-link--active"
+      data-nav-link
+      class="block border-b-2 border-base-content py-7 pl-6 text-base-content"
+      :aria-current="i === activeIndex ? 'page' : undefined"
+      @mouseenter="hoverIndex = i"
+      @focus="hoverIndex = i"
     >
-      <span class="sidebar-index">{{ item.index }}</span>
-      <span class="mt-2 block font-serif text-5xl leading-none font-black md:text-6xl">
-        {{ item.zh }}
-      </span>
-      <span class="mt-3 block font-mono text-xs font-bold uppercase tracking-[0.35em] opacity-55">
+      <span class="block text-5xl leading-none font-black">{{ item.zh }}</span>
+      <span
+        class="mt-3 block font-mono text-xs font-bold tracking-[0.35em] text-base-content/50 uppercase"
+      >
         {{ item.en }}
       </span>
     </RouterLink>
+    <!-- 选取线：左侧红条 -->
+    <span
+      aria-hidden="true"
+      class="pointer-events-none absolute top-0 left-0 w-1.5 bg-primary"
+      :class="[
+        animate ? 'transition-[transform,height,opacity] duration-300 ease-out' : '',
+        bar.visible ? 'opacity-100' : 'opacity-0',
+      ]"
+      :style="barStyle"
+    />
   </nav>
 </template>
-
-<style scoped>
-/* ------------------------------------------------------------------
-   Header 形态：无装饰，仅以粗底线与红色标示当前位置
-   ------------------------------------------------------------------ */
-.nav-link {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.4em;
-  padding-bottom: 0.35rem;
-  border-bottom: 3px solid transparent;
-  color: var(--color-base-content);
-  text-decoration: none;
-  transition:
-    color 0.15s ease,
-    border-color 0.15s ease;
-}
-
-.nav-link:hover {
-  color: var(--color-primary);
-  border-bottom-color: color-mix(in oklab, var(--color-primary) 35%, transparent);
-}
-
-.nav-link--active {
-  color: var(--color-primary);
-  border-bottom-color: var(--color-primary);
-}
-
-.nav-index {
-  font-size: 0.65rem;
-  color: var(--color-primary);
-  letter-spacing: 0.1em;
-}
-
-/* ------------------------------------------------------------------
-   Sidebar 形态：整页大字体，当前页以圣诞红 + 左侧红条标示
-   ------------------------------------------------------------------ */
-.sidebar-link {
-  display: block;
-  padding-left: 1rem;
-  border-left: 6px solid transparent;
-  color: var(--color-base-content);
-  text-decoration: none;
-  transition:
-    color 0.15s ease,
-    border-color 0.15s ease;
-}
-
-.sidebar-link:hover {
-  color: var(--color-primary);
-  border-left-color: color-mix(in oklab, var(--color-primary) 35%, transparent);
-}
-
-.sidebar-link--active {
-  color: var(--color-primary);
-  border-left-color: var(--color-primary);
-}
-
-.sidebar-index {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.3em;
-  color: var(--color-primary);
-}
-</style>

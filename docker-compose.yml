@@ -101,7 +101,8 @@ services:
       - "${HTTPS_PORT:-443}:443"
     volumes:
       # Cloudflare Origin Certificate（origin.pem、origin.key），不進 git
-      - ./certs:/etc/nginx/certs:ro
+      # z：SELinux 主機上把檔案標成容器共用（小寫）；大寫 Z 會綁定單一容器，容器重建後就讀不到。沒有 SELinux 時無作用
+      - ./certs:/etc/nginx/certs:ro,z
     depends_on:
       backend:
         condition: service_healthy

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 import SectionLabel from '@/components/SectionLabel.vue'
+import ActionButton from '@/components/ActionButton.vue'
 import { EVENT } from '@/event'
 
 // 活動時間、地點、票價都在 @/event 統一維護
@@ -18,7 +19,7 @@ const bring = [
   <!--
     Swiss 網格：全頁共用 12 欄（md 以上），所有區塊只用 4 / 8 / 12 欄寬，
     因此每條縱向分隔線都落在同一組 1/3、2/3 位置上。
-    紅色只保留給兩處：標題句號、主要 CTA。
+    紅色只保留給標題的「淡江」與「我要索票」區塊。
   -->
   <div class="mx-auto max-w-7xl px-4 md:px-8">
     <!-- ============================================================
@@ -161,7 +162,7 @@ const bring = [
     </section>
 
     <!-- ============================================================
-         05 / 06 入口 — 索票跨 8 欄、查詢佔 4 欄，沿用同一組縱線
+         05 / 06 入口 — 索票跨 8 欄（紅色區塊）、查詢佔 4 欄
          ============================================================ -->
     <section class="mb-10 grid grid-cols-1 border-b-2 border-base-content md:mb-14 md:grid-cols-12">
       <RouterLink
@@ -174,11 +175,7 @@ const bring = [
           <p class="mt-3 text-sm leading-relaxed opacity-85">
             填寫學號與姓名，選擇樓層票種，立即搶票。
           </p>
-          <span
-            class="mt-8 inline-block border-2 border-primary-content px-5 py-2 text-sm font-black tracking-widest transition-colors group-hover:bg-primary-content group-hover:text-primary"
-          >
-            開始索票 →
-          </span>
+          <ActionButton variant="inverse" group-press class="mt-8">開始索票</ActionButton>
         </div>
       </RouterLink>
 
@@ -191,11 +188,7 @@ const bring = [
         <p class="mt-3 text-sm leading-relaxed text-base-content/70">
           輸入憑證號碼或學號，呼叫你的 QRCode 授權碼。
         </p>
-        <span
-          class="mt-8 inline-block border-2 border-base-content px-5 py-2 text-sm font-black tracking-widest transition-colors group-hover:bg-base-content group-hover:text-base-100"
-        >
-          前往查詢 →
-        </span>
+        <ActionButton variant="neutral" group-press class="mt-8">前往查詢</ActionButton>
       </RouterLink>
     </section>
   </div>

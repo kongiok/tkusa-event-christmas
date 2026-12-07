@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import SectionLabel from '@/components/SectionLabel.vue'
 import TicketPass from '@/components/TicketPass.vue'
+import { EVENT, PICKUP_SUMMARY } from '@/event'
 import { usePassVerificationStore } from '@/stores/passVerification'
 
 /**
@@ -18,7 +19,7 @@ const order = computed(() => usePassVerificationStore().get(passId))
       <SectionLabel>Authorization Code</SectionLabel>
       <h1 class="mt-2 font-serif text-4xl font-black tracking-wide md:text-5xl">你的入場憑證</h1>
       <p class="mt-2 font-mono text-xs text-base-content/65">
-        領票時間 12.07—12.11 ｜ 地點 SG203（學生會會辦）｜ 請攜帶學生證正本
+        {{ PICKUP_SUMMARY }} ｜ 請攜帶{{ EVENT.bring.join('、') }}
       </p>
     </header>
 

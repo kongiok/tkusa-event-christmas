@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import SectionLabel from '@/components/SectionLabel.vue'
 import { api, ApiError, newRequestId, type Floor, type Stock } from '@/api'
 import { usePassVerificationStore } from '@/stores/passVerification'
+import { EVENT, priceOf } from '@/event'
 
 /**
  * ① 索票页：填写資訊並搶票（POST /api/orders）
@@ -97,7 +98,7 @@ async function submit() {
       <SectionLabel>01 — Get Ticket / 線上索票</SectionLabel>
       <h1 class="mt-2 font-serif text-4xl font-black tracking-wide md:text-5xl">索票表單</h1>
       <p class="mt-2 font-mono text-xs text-base-content/65">
-        限本學期初已繳納學生會費之會員 · 每組學號累計最多 4 張 · 核對學生證正本後發票
+        每組學號累計最多 4 張 · 領票時付款並核對學生證 · 會員（{{ EVENT.membership }}）享優惠價
       </p>
     </header>
 
@@ -137,6 +138,9 @@ async function submit() {
           >
             <span class="font-mono text-sm font-black uppercase">
               1F 一樓 <span class="text-xs font-bold opacity-70">{{ leftOf('1F') }}</span>
+              <span class="block text-xs font-bold normal-case opacity-70">
+                會員 {{ priceOf('1F').member }} · 一般 {{ priceOf('1F').general }}
+              </span>
             </span>
             <input v-model="form.seat" type="radio" name="seat" value="1F" class="radio radio-sm radio-error" />
           </label>
@@ -145,6 +149,9 @@ async function submit() {
           >
             <span class="font-mono text-sm font-black uppercase">
               2F 二樓 <span class="text-xs font-bold opacity-70">{{ leftOf('2F') }}</span>
+              <span class="block text-xs font-bold normal-case opacity-70">
+                會員 {{ priceOf('2F').member }} · 一般 {{ priceOf('2F').general }}
+              </span>
             </span>
             <input v-model="form.seat" type="radio" name="seat" value="2F" class="radio radio-sm radio-error" />
           </label>

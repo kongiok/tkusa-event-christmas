@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import SectionLabel from '@/components/SectionLabel.vue'
+import { EVENT, PICKUP_SUMMARY } from '@/event'
 import OrderDetailDialog from '@/components/OrderDetailDialog.vue'
 import { api, ApiError, formatSeat, formatSerial, type AdminOrder, type OrderState } from '@/api'
 import { useAdminStore } from '@/stores/admin'
@@ -212,7 +213,7 @@ onMounted(refresh)
           2026 聖淡江至校園演唱會 ｜ 線上索票總名單報表
         </h1>
         <p class="mt-1 font-mono text-xs text-base-content/70">
-          領票時間：12/7 ~ 12/11 ｜ 領票地點：SG203（學生會會辦）｜ 會員資格：本學期初有繳納學生會費者
+          {{ PICKUP_SUMMARY }} ｜ 會員優惠價：{{ EVENT.membership }}
         </p>
       </div>
 

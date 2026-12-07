@@ -47,7 +47,3 @@ export const EVENT = {
 export const PICKUP_SUMMARY =
   `領票 ${EVENT.pickup.from}—${EVENT.pickup.to} 每日 ${EVENT.pickup.slots.join('、')}` +
   ` ｜ ${EVENT.pickup.place}（${EVENT.pickup.room}）`
-
-export function priceOf(floor: Floor) {
-  return EVENT.prices.find((p) => p.floor === floor)!
-}

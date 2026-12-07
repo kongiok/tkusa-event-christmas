@@ -2,9 +2,11 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import SectionLabel from '@/components/SectionLabel.vue'
+import FormRow from '@/components/FormRow.vue'
+import ActionButton from '@/components/ActionButton.vue'
 import { api, ApiError, newRequestId, type Floor, type Stock } from '@/api'
 import { usePassVerificationStore } from '@/stores/passVerification'
-import { EVENT, priceOf } from '@/event'
+import { EVENT } from '@/event'
 
 /**
  * ① 索票页：填写資訊並搶票（POST /api/orders）
@@ -43,6 +45,14 @@ function leftOf(floor: Floor) {
   const f = stock.value?.floors[floor]
   return f ? `剩 ${f.left}` : ''
 }
+
+/** 文字輸入框：直角、透明底、粗框，聚焦時框線轉紅 */
+const inputClass =
+  'w-full border-2 border-base-content bg-transparent px-4 py-3 text-xl font-bold outline-none transition-colors placeholder:font-normal placeholder:text-base-content/30 focus:border-primary'
+
+/** 選項方塊：選中時填 neutral 實心，與按鈕的 hover 色一致 */
+const optionClass =
+  'flex cursor-pointer border-2 border-base-content transition-colors hover:bg-base-content/5 has-checked:border-neutral has-checked:bg-neutral has-checked:text-neutral-content has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary'
 
 onMounted(async () => {
   stock.value = await api.stock().catch(() => null)
@@ -92,107 +102,109 @@ async function submit() {
 </script>
 
 <template>
-  <div class="mx-auto max-w-3xl px-4 py-10 md:px-8 md:py-16">
-    <!-- 页头：编号 + 大标题 -->
-    <header class="border-b-2 border-base-content pb-6">
-      <SectionLabel>01 — Get Ticket / 線上索票</SectionLabel>
-      <h1 class="mt-2 font-serif text-4xl font-black tracking-wide md:text-5xl">索票表單</h1>
-      <p class="mt-2 font-mono text-xs text-base-content/65">
-        每組學號累計最多 4 張 · 領票時付款並核對學生證 · 會員（{{ EVENT.membership }}）享優惠價
-      </p>
-    </header>
+  <div class="mx-auto max-w-7xl px-4 md:px-8">
+    <!-- ============================================================
+         HERO — 左 8 欄標題 ／ 右 4 欄領票資訊（與首頁同一組直線）
+         ============================================================ -->
+    <section class="grid grid-cols-1 border-b-2 border-base-content md:grid-cols-12">
+      <div class="py-10 md:col-span-8 md:py-14 md:pr-8">
+        <SectionLabel tone="muted">Get Ticket</SectionLabel>
+        <h1 class="mt-3 text-5xl leading-none font-black tracking-tight md:text-7xl">
+          索票
+        </h1>
+        <p class="mt-5 max-w-md text-base leading-relaxed text-base-content/70">
+          每組學號累計最多 4 張。領票時付款並核對學生證，會員（{{ EVENT.membership }}）享優惠價。
+        </p>
+      </div>
+      <dl
+        class="grid grid-cols-2 border-t-2 border-base-content md:col-span-4 md:grid-cols-1 md:content-end md:border-t-0 md:border-l-2"
+      >
+        <div class="py-6 pr-4 md:px-6">
+          <dt class="text-xs font-bold text-base-content/60">領票日期</dt>
+          <dd class="mt-1 font-mono text-2xl font-black tabular-nums">
+            {{ EVENT.pickup.from }} — {{ EVENT.pickup.to }}
+          </dd>
+        </div>
+        <div class="border-l-2 border-base-content py-6 pl-4 md:border-t-2 md:border-l-0 md:px-6">
+          <dt class="text-xs font-bold text-base-content/60">領票地點</dt>
+          <dd class="mt-1 text-xl font-black">{{ EVENT.pickup.place }}</dd>
+        </div>
+      </dl>
+    </section>
 
-    <form class="mt-8 flex flex-col gap-6" @submit.prevent="submit">
-      <!-- 学号 -->
-      <label class="flex flex-col gap-2">
-        <SectionLabel>A — Student ID / 學號</SectionLabel>
+    <form @submit.prevent="submit">
+      <FormRow index="01" en="Student ID" zh="學號" for="ticket-student-id">
         <input
+          id="ticket-student-id"
           v-model.trim="form.studentId"
           type="text"
           inputmode="numeric"
           maxlength="9"
-          placeholder="例如：412345678"
-          class="input w-full border-2 border-base-content bg-base-100 font-mono focus:border-primary focus:outline-none"
+          autocomplete="off"
+          placeholder="412345678"
+          :class="[inputClass, 'font-mono tracking-widest']"
         />
-      </label>
+      </FormRow>
 
-      <!-- 姓名 -->
-      <label class="flex flex-col gap-2">
-        <SectionLabel>B — Name / 姓名</SectionLabel>
+      <FormRow index="02" en="Name" zh="姓名" for="ticket-name">
         <input
+          id="ticket-name"
           v-model.trim="form.name"
           type="text"
-          placeholder="例如：王小明"
-          class="input w-full border-2 border-base-content bg-base-100 focus:border-primary focus:outline-none"
+          autocomplete="name"
+          placeholder="王小明"
+          :class="inputClass"
         />
-      </label>
+      </FormRow>
 
-      <!-- 票种 -->
-      <fieldset class="flex flex-col gap-2">
-        <legend class="mb-2">
-          <SectionLabel>C — Ticket Type / 票種</SectionLabel>
-        </legend>
-        <div class="grid grid-cols-2 gap-4">
-          <label
-            class="flex cursor-pointer items-center justify-between border-2 border-base-content bg-base-100 px-5 py-4 transition-colors has-checked:bg-secondary has-checked:text-secondary-content"
-          >
-            <span class="font-mono text-sm font-black uppercase">
-              1F 一樓 <span class="text-xs font-bold opacity-70">{{ leftOf('1F') }}</span>
-              <span class="block text-xs font-bold normal-case opacity-70">
-                會員 {{ priceOf('1F').member }} · 一般 {{ priceOf('1F').general }}
+      <FormRow index="03" en="Ticket Type" zh="票種" group>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label v-for="p in EVENT.prices" :key="p.floor" :class="[optionClass, 'flex-col p-5']">
+            <input v-model="form.seat" type="radio" name="seat" :value="p.floor" class="sr-only" />
+            <span class="flex items-baseline gap-2">
+              <span class="font-mono text-3xl font-black">{{ p.floor }}</span>
+              <span class="text-lg font-black">{{ p.kind }}</span>
+              <span class="ml-auto font-mono text-xs font-bold opacity-70">{{ leftOf(p.floor) }}</span>
+            </span>
+            <span class="mt-4 flex gap-6 text-xs font-bold opacity-80">
+              <span>
+                會員 <span class="font-mono text-base font-black tabular-nums">{{ p.member }}</span>
+              </span>
+              <span>
+                一般 <span class="font-mono text-base font-black tabular-nums">{{ p.general }}</span>
               </span>
             </span>
-            <input v-model="form.seat" type="radio" name="seat" value="1F" class="radio radio-sm radio-error" />
-          </label>
-          <label
-            class="flex cursor-pointer items-center justify-between border-2 border-base-content bg-base-100 px-5 py-4 transition-colors has-checked:bg-secondary has-checked:text-secondary-content"
-          >
-            <span class="font-mono text-sm font-black uppercase">
-              2F 二樓 <span class="text-xs font-bold opacity-70">{{ leftOf('2F') }}</span>
-              <span class="block text-xs font-bold normal-case opacity-70">
-                會員 {{ priceOf('2F').member }} · 一般 {{ priceOf('2F').general }}
-              </span>
-            </span>
-            <input v-model="form.seat" type="radio" name="seat" value="2F" class="radio radio-sm radio-error" />
           </label>
         </div>
-      </fieldset>
+      </FormRow>
 
-      <!-- 张数 -->
-      <label class="flex flex-col gap-2">
-        <SectionLabel>D — Quantity / 張數</SectionLabel>
-        <select
-          v-model.number="form.qty"
-          class="select w-full border-2 border-base-content bg-base-100 font-mono focus:border-primary focus:outline-none"
+      <FormRow index="04" en="Quantity" zh="張數" group>
+        <div class="grid grid-cols-4 gap-3">
+          <label v-for="n in 4" :key="n" :class="[optionClass, 'items-center justify-center py-3']">
+            <input v-model.number="form.qty" type="radio" name="qty" :value="n" class="sr-only" />
+            <span class="font-mono text-2xl font-black">{{ n }}</span>
+          </label>
+        </div>
+      </FormRow>
+
+      <!-- 送出列：提示與按鈕放在右 8 欄，按鈕靠右 -->
+      <div class="grid grid-cols-1 border-b-2 border-base-content md:grid-cols-12">
+        <div
+          class="flex flex-col gap-4 py-8 md:col-start-5 md:col-span-8 md:border-l-2 md:border-base-content md:pl-6"
         >
-          <option v-for="n in 4" :key="n" :value="n">{{ n }} 張</option>
-        </select>
-      </label>
-
-      <p
-        v-if="saleNotice"
-        class="border-2 border-warning bg-warning/10 px-4 py-3 font-mono text-xs font-bold text-warning"
-      >
-        {{ saleNotice }}
-      </p>
-
-      <!-- 错误提示 -->
-      <p
-        v-if="errorMsg"
-        role="alert"
-        class="border-2 border-error bg-error/10 px-4 py-3 font-mono text-xs font-bold text-error"
-      >
-        {{ errorMsg }}
-      </p>
-
-      <!-- 送出 -->
-      <button
-        type="submit"
-        class="btn h-auto rounded-none border-2 border-base-content bg-primary px-8 py-4 font-mono text-sm font-black uppercase tracking-[0.2em] text-primary-content hover:bg-tku-red-dark"
-        :disabled="submitting"
-      >
-        {{ submitting ? '搶票中…' : '確認索票 →' }}
-      </button>
+          <p v-if="saleNotice" class="border-l-4 border-warning py-1 pl-4 text-sm font-bold text-warning">
+            {{ saleNotice }}
+          </p>
+          <p v-if="errorMsg" role="alert" class="border-l-4 border-error py-1 pl-4 text-sm font-bold text-error">
+            {{ errorMsg }}
+          </p>
+          <div class="flex justify-end">
+            <ActionButton type="submit" variant="cta" size="lg" :disabled="submitting">
+              {{ submitting ? '搶票中…' : '確認索票' }}
+            </ActionButton>
+          </div>
+        </div>
+      </div>
     </form>
   </div>
 </template>
